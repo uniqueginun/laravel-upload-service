@@ -7,26 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Attachment extends Model
 {
-    protected $fillable = [
-        'uuid',
-        'app_code',
-        'attachment_module_id',
-        'storage_root_code',
-        'module_code',
-        'attach_type',
-        'attach_id',
-        'original_filename',
-        'stored_filename',
-        'extension',
-        'mime_type',
-        'size_bytes',
-        'relative_path',
-        'checksum_sha256',
-        'status',
-        'metadata',
-        'uploaded_at',
-        'deleted_at',
-    ];
+    protected $guarded = [];
 
     protected function casts(): array
     {

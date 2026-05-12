@@ -148,50 +148,38 @@ function createUppy() {
     return instance;
 }
 
-async function fetchAttachmentByUploadKey(
-    uploadKey: string,
-): Promise<UploadedAttachment | null> {
-    const response = await fetch(
-        `${props.baseUrl}/api/v1/tus-uploads/${encodeURIComponent(uploadKey)}/attachment`,
-        {
-            method: 'GET',
-            headers: {
-                Accept: 'application/json',
-                ...headers.value,
-            },
-        },
-    );
+async function fetchAttachmentByUploadKey(uploadKey: string): Promise<UploadedAttachment | null> {
+  const response = await fetch(`/api/upload/tus-uploads/${encodeURIComponent(uploadKey)}/attachment`, {
+    method: 'GET',
+    headers: {
+      Accept: 'application/json',
+    },
+  })
 
-    if (!response.ok) {
-        return null;
-    }
+  if (!response.ok) {
+    return null
+  }
 
-    const json = await response.json();
+  const json = await response.json()
 
-    return json?.data ?? null;
+  return json?.data ?? null
 }
 
-async function fetchAttachmentByClientUploadId(
-    id: string,
-): Promise<UploadedAttachment | null> {
-    const response = await fetch(
-        `${props.baseUrl}/api/v1/tus-client-uploads/${encodeURIComponent(id)}/attachment`,
-        {
-            method: 'GET',
-            headers: {
-                Accept: 'application/json',
-                ...headers.value,
-            },
-        },
-    );
+async function fetchAttachmentByClientUploadId(id: string): Promise<UploadedAttachment | null> {
+  const response = await fetch(`/api/upload/tus-client-uploads/${encodeURIComponent(id)}/attachment`, {
+    method: 'GET',
+    headers: {
+      Accept: 'application/json',
+    },
+  })
 
-    if (!response.ok) {
-        return null;
-    }
+  if (!response.ok) {
+    return null
+  }
 
-    const json = await response.json();
+  const json = await response.json()
 
-    return json?.data ?? null;
+  return json?.data ?? null
 }
 
 function extractUploadKey(uploadUrl: string): string | null {
