@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import Uppy from '@uppy/core';
 import Tus from '@uppy/tus';
 import Dashboard from '@uppy/vue/dashboard';
@@ -60,11 +60,29 @@ const uppy = shallowRef<Uppy | null>(null);
 const clientUploadId = ref<string>(crypto.randomUUID());
 const attachment = ref<UploadedAttachment | null>(null);
 const isResolvingAttachment = ref(false);
+const uploadSessionId = ref<string | null>(null);
 
-const headers = computed(() => ({
-    'X-App-Code': props.appCode,
-    'X-Upload-Service-Key': props.appSecret,
-}));
+function getXsrfToken(): string | null {
+    if (typeof document === 'undefined') {
+        return null;
+    }
+    const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
+    if (!match?.[1]) {
+        return null;
+    }
+    return decodeURIComponent(match[1]);
+}
+
+function tusRequestHeaders(): Record<string, string> {
+    const h: Record<string, string> = {
+        'X-App-Code': props.appCode,
+        'X-Upload-Service-Key': props.appSecret,
+    };
+    if (uploadSessionId.value) {
+        h['X-Upload-Session-Id'] = uploadSessionId.value;
+    }
+    return h;
+}
 
 function createUppy() {
     const instance = new Uppy({
@@ -91,6 +109,7 @@ function createUppy() {
         chunkSize: 5 * 1024 * 1024,
         retryDelays: [0, 1000, 3000, 5000, 10000],
         removeFingerprintOnSuccess: true,
+        headers: tusRequestHeaders,
     });
 
     instance.on('file-added', () => {
@@ -213,8 +232,53 @@ function cancelUpload() {
     uppy.value?.cancelAll();
 }
 
-onMounted(() => {
-    uppy.value = createUppy();
+async function fetchUploadSession(): Promise<string> {
+    const xsrf = getXsrfToken();
+    const response = await fetch('/upload/sessions', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            ...(xsrf ? { 'X-XSRF-TOKEN': xsrf } : {}),
+        },
+        body: JSON.stringify({
+            module_code: props.moduleCode,
+            attach_type: props.attachType,
+        }),
+    });
+
+    if (!response.ok) {
+        const body = await response.text();
+        throw new Error(
+            body || `Failed to create upload session (${response.status})`,
+        );
+    }
+
+    const json: unknown = await response.json();
+    const sessionId =
+        typeof json === 'object' &&
+        json !== null &&
+        'session_id' in json &&
+        typeof (json as { session_id: unknown }).session_id === 'string'
+            ? (json as { session_id: string }).session_id
+            : null;
+
+    if (!sessionId) {
+        throw new Error('Upload session response missing session_id');
+    }
+
+    uploadSessionId.value = sessionId;
+    return sessionId;
+}
+
+onMounted(async () => {
+    try {
+        await fetchUploadSession();
+        uppy.value = createUppy();
+    } catch (error) {
+        emit('error', error);
+    }
 });
 
 onBeforeUnmount(() => {
